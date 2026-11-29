@@ -48,22 +48,36 @@ def check_restoring_force(page):
     assert [p[0] for p in pts_b] == sorted((p[0] for p in pts_b), reverse=True) and [p[1] for p in pts_b] == sorted(p[1] for p in pts_b)
     assert [p[0] for p in pts_net] == sorted(p[0] for p in pts_net) and [p[1] for p in pts_net] == sorted(p[1] for p in pts_net)
 
-    # Parameter controls: flip q negative (F_A < 0, F_B > 0) and double r (1/4 force + A/B visibly move apart).
+    # Parameter controls: on fixed physical axes, changing Q_A, q, and r visibly moves dots & curves.
+    displacement.fill("0")
     xa_10 = float(diagram.locator('[data-source="A"]').get_attribute("data-x"))
     xb_10 = float(diagram.locator('[data-source="B"]').get_attribute("data-x"))
+    cx_a_10 = float(dot_a.get_attribute("cx"))
+    cy_a_2 = float(dot_a.get_attribute("cy"))
+    path_net_10 = graphs.locator('svg[data-graph-kind="net"] [data-curve="net"]').get_attribute("d")
+
     sim.locator("#rf-qa").fill("4")
+    cx_a_4 = float(dot_a.get_attribute("cx"))
+    cy_a_4 = float(dot_a.get_attribute("cy"))
+    path_net_4 = graphs.locator('svg[data-graph-kind="net"] [data-curve="net"]').get_attribute("d")
+    assert cx_a_4 == cx_a_10 and cy_a_4 < cy_a_2, (cx_a_10, cx_a_4, cy_a_2, cy_a_4)
+    assert path_net_4 != path_net_10
+
     sim.locator("#rf-q").fill("-1")
     sim.locator("#rf-r").fill("20")
     xa_20 = float(diagram.locator('[data-source="A"]').get_attribute("data-x"))
     xb_20 = float(diagram.locator('[data-source="B"]').get_attribute("data-x"))
     assert xa_20 < xa_10 and xb_20 > xb_10, (xa_10, xa_20, xb_10, xb_20)
-    displacement.fill("0")
     fa_neg = float(diagram.locator('[data-force="A"]').get_attribute("data-value"))
     fb_neg = float(diagram.locator('[data-force="B"]').get_attribute("data-value"))
     assert fa_neg < 0 < fb_neg
     assert math.isclose(fa_neg, -k_coulomb * 4e-12 / 0.20 ** 2, rel_tol=1e-4)
     assert math.isclose(fb_neg, k_coulomb * 2e-12 / 0.20 ** 2, rel_tol=1e-4)
-    assert float(dot_a.get_attribute("cy")) > y_mid > float(dot_b.get_attribute("cy"))
+    cx_a_20 = float(dot_a.get_attribute("cx"))
+    cy_a_20, cy_b_20 = float(dot_a.get_attribute("cy")), float(dot_b.get_attribute("cy"))
+    assert cx_a_20 > cx_a_10, (cx_a_10, cx_a_20)
+    assert cy_a_20 > y_mid > cy_b_20, (cy_a_20, y_mid, cy_b_20)
+    assert abs(cy_a_20 - y_mid) < abs(cy_a_4 - y_mid), (cy_a_20, cy_a_4, y_mid)
 
     # Fullscreen toggle fills viewport and restores cleanly.
     page.locator(".scene-fullbar button").click()

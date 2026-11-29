@@ -46,22 +46,15 @@
     return { a, b, net: a + b };
   }
 
-  // 三張圖共用同一個對稱縱軸刻度 [-ym, +ym]，格線固定為 [-2step, -step, 0, +step, +2step]
-  function verticalScale(p) {
-    let peak = 0;
-    for (const u of [-0.55, 0.55]) {
-      const f = forces(u, p);
-      peak = Math.max(peak, Math.abs(f.a), Math.abs(f.b), Math.abs(f.net));
-    }
-    const raw = Math.max(0.1, peak * 1.12);
-    const half = raw / 2;
-    const e = Math.floor(Math.log10(half));
-    const base = 10 ** e;
-    const m = half / base;
-    const nice = [1, 2, 2.5, 5, 10].find(n => n >= m) || 10;
-    const step = nice * base;
-    return { step, ym: step * 2.2 };
-  }
+  // 固定物理座標刻度（縱軸 [-11, +11] N；距離軸 0..32 cm；位移軸 -15..+15 cm）
+  // 調整 Q_A、Q_B、q 或 r 時，座標軸保持不動，曲線與向量本身真實伸縮移動
+  const F_STEP = 5;
+  const F_MAX = 11;
+  const D_MIN = 0;
+  const D_MAX = 32;
+  const X_MAX = 15;
+  const STAGE_PX_PER_N = 18;
+  const STAGE_ARROW_MAX = 185;
 
   function trace(from, to, mapX, mapY, fn, steps = 120) {
     return Array.from({ length: steps + 1 }, (_, i) => {
@@ -88,9 +81,10 @@
       `<path d="M${pt(length)} 0L${pt(neck)} ${pt(-hr)}V${pt(hr)}Z" fill="${fill}"/>`;
   }
 
-  function vectorMark(name, value, qx, y, labelY, anchorMode, verb, ym) {
+  function vectorMark(name, value, qx, y, labelY, anchorMode, verb) {
     const fill = name === "net" ? color.net : color[name.toLowerCase()];
-    const length = ym > 0 ? (value / ym) * 145 : 0;
+    const rawLen = value * STAGE_PX_PER_N;
+    const length = Math.max(-STAGE_ARROW_MAX, Math.min(STAGE_ARROW_MAX, rawLen));
     const label = Math.abs(value) < 1e-4
       ? `${verb} = 0`
       : `${verb}${value > 0 ? "向右" : "向左"}（${fmtForce(value)} N）`;
@@ -122,7 +116,7 @@
     return Math.abs(val) < 1e-9 ? color.neutral : activeColor;
   }
 
-  function renderStage(p, ym, vis) {
+  function renderStage(p, vis) {
     const rPx = p.r * PX_PER_CM;
     const qx = STAGE_CX + rPx * p.u;
     const f = forces(p.u, p);
@@ -177,9 +171,9 @@
         <text y="-22" fill="${colB}" font-size="13" font-weight="700" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3">B（${fmtQ(p.qb)} μC）</text>
       </g>
       ${dispMark}
-      ${vis.a ? vectorMark("A", f.a, qx, yA, lblA, "side", verbA, ym) : ""}
-      ${vis.b ? vectorMark("B", f.b, qx, yB, lblB, "side", verbB, ym) : ""}
-      ${vis.net ? vectorMark("net", f.net, qx, 152, 170, "mid", "合力 ", ym) : ""}
+      ${vis.a ? vectorMark("A", f.a, qx, yA, lblA, "side", verbA) : ""}
+      ${vis.b ? vectorMark("B", f.b, qx, yB, lblB, "side", verbB) : ""}
+      ${vis.net ? vectorMark("net", f.net, qx, 152, 170, "mid", "合力 ") : ""}
       ${distBracket(leftX, qx, 188, lblAX, `r${sub("A")} = ${fmt(rA, 1)} cm`, color.a)}
       ${distBracket(qx, rightX, 188, lblBX, `r${sub("B")} = ${fmt(rB, 1)} cm`, color.b)}
       <g data-charge="q" data-drag="q" transform="translate(${pt(qx)} ${STAGE_Y})" style="cursor:grab">
@@ -191,10 +185,10 @@
     </svg>`;
   }
 
-  /* ---------- 下方三張同步關係圖（統一使用向右為正的有正負號縱軸） ---------- */
+  /* ---------- 下方三張同步關係圖（固定物理座標軸，向右為正） ---------- */
   const plot = { left: 48, right: 342, top: 48, bottom: 204 };
 
-  function renderDistGraph(kind, p, scale) {
+  function renderDistGraph(kind, p) {
     const isA = kind === "A";
     const fill = isA ? color.a : color.b;
     const sign = isA ? 1 : -1;
@@ -206,43 +200,50 @@
     };
     const fVal = fn(dCm);
 
-    const { step, ym } = scale;
-    const mapX = d => plot.left + (d - 0.4 * p.r) / (1.2 * p.r) * (plot.right - plot.left);
-    const mapY = f => plot.bottom - (f + ym) / (2 * ym) * (plot.bottom - plot.top);
-    const clampPlot = f => Math.max(-ym, Math.min(ym, f));
+    const mapX = d => plot.left + (d - D_MIN) / (D_MAX - D_MIN) * (plot.right - plot.left);
+    const mapY = f => plot.bottom - (f + F_MAX) / (2 * F_MAX) * (plot.bottom - plot.top);
+    const ySafe = f => Math.max(plot.top - 40, Math.min(plot.bottom + 40, mapY(f)));
 
-    const px = mapX(dCm), py = mapY(clampPlot(fVal));
+    const px = mapX(dCm);
+    const outOfRange = Math.abs(fVal) > F_MAX;
+    const py = Math.max(plot.top + 3, Math.min(plot.bottom - 3, mapY(fVal)));
     const y0 = mapY(0), xMid = mapX(p.r);
     const rSub = `r${sub(kind)}`;
     const fSub = `F${sub(kind)}`;
     const title = isA ? `A 對 q 的 F${sub("A")}–r${sub("A")}` : `B 對 q 的 F${sub("B")}–r${sub("B")}`;
     const dirNote = Math.abs(fVal) < 1e-4 ? "F = 0" : fVal > 0 ? "向右（+）" : "向左（−）";
 
-    const grid = [-2 * step, -step, 0, step, 2 * step].map(v => {
+    const grid = [-2 * F_STEP, -F_STEP, 0, F_STEP, 2 * F_STEP].map(v => {
       const yy = mapY(v), isZero = v === 0;
       return `<path d="M${plot.left} ${pt(yy)}H${plot.right}" stroke="${isZero ? color.axis : color.grid}" stroke-width="${isZero ? 1.3 : 1}"/>
         <text x="${plot.left - 6}" y="${pt(yy + 4)}" text-anchor="end">${v === 0 ? "0" : fmtForce(v)}</text>`;
     }).join("");
 
-    const xTicks = [[0.5 * p.r, `${fmt(0.5 * p.r, 1)}`], [p.r, `${fmt(p.r, 0)} (中點)`], [1.5 * p.r, `${fmt(1.5 * p.r, 1)}`]].map(([v, txt]) =>
+    const xTicks = [0, 10, 20, 30].map(v =>
       `<path d="M${pt(mapX(v))} ${plot.bottom - 4}v7" stroke="${color.axis}"/>
-      <text x="${pt(mapX(v))}" y="222" text-anchor="middle">${txt}</text>`).join("");
+      <text x="${pt(mapX(v))}" y="222" text-anchor="middle">${v}</text>`).join("");
 
     // 將即時數值標在沒有曲線的另一側象限，避免被曲線蓋住
     const noteY = fVal >= 0 ? 158 : 70;
+    const clipId = `rf-clip-${kind}`;
 
     return `<svg data-graph-kind="${kind}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 248" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${kind} 對 q 的 F–r 關係，${rSub} = ${fmt(dCm, 1)} cm，${fSub} = ${fmtForce(fVal)} N">
       <title>${kind} 對 q 的 F–r 關係</title>
+      <defs><clipPath id="${clipId}"><rect x="${plot.left}" y="${plot.top}" width="${plot.right - plot.left}" height="${plot.bottom - plot.top}"/></clipPath></defs>
       <text x="12" y="21" fill="${fill}" font-size="15.5" font-weight="700">${title}（向右為正）</text>
       <text x="${plot.right}" y="21" text-anchor="end" fill="${fill}" font-size="12.5" font-weight="700">${dirNote}</text>
       <g font-size="12" fill="${color.muted}">${grid}${xTicks}</g>
       <path d="M${pt(xMid)} ${plot.top}V${plot.bottom}" stroke="${color.axis}" stroke-dasharray="3 4"/>
+      <text x="${pt(xMid)}" y="${plot.top + 12}" text-anchor="middle" fill="${color.muted}" font-size="10.5" font-weight="600" paint-order="stroke" stroke="#fff" stroke-width="3">r = ${p.r}</text>
       <path d="M${plot.left} ${plot.bottom}H${plot.right}M${plot.left} ${plot.top}V${plot.bottom}" stroke="${color.axis}" fill="none" stroke-width="1.2"/>
       <text x="10" y="42" fill="${color.ink}" font-size="12.5" font-weight="700">${fSub} (N)</text>
       <text x="${plot.right}" y="241" fill="${color.ink}" font-size="12.5" font-weight="700" text-anchor="end">距離 ${rSub}（cm）</text>
-      <path d="${trace(0.45 * p.r, 1.55 * p.r, mapX, mapY, d => clampPlot(fn(d)))}" fill="none" stroke="${fill}" stroke-width="3.2" stroke-linecap="round"/>
+      <g clip-path="url(#${clipId})">
+        <path d="${trace(1.5, D_MAX, mapX, ySafe, fn, 160)}" fill="none" stroke="${fill}" stroke-opacity=".28" stroke-width="2" stroke-dasharray="4 3" stroke-linecap="round"/>
+        <path data-curve="${kind}" d="${trace(0.45 * p.r, 1.55 * p.r, mapX, ySafe, fn, 100)}" fill="none" stroke="${fill}" stroke-width="3.4" stroke-linecap="round"/>
+      </g>
       <path d="M${plot.left} ${pt(py)}H${pt(px)}M${pt(px)} ${pt(py)}V${pt(y0)}" stroke="${fill}" stroke-opacity=".55" stroke-dasharray="2.5 3" fill="none"/>
-      <circle data-point="${kind}" data-d="${dCm}" data-f="${fVal}" cx="${pt(px)}" cy="${pt(py)}" r="5.3" fill="${fill}" stroke="#fff" stroke-width="2"/>
+      <circle data-point="${kind}" data-d="${dCm}" data-f="${fVal}" cx="${pt(px)}" cy="${pt(py)}" r="5.3" fill="${outOfRange ? "#fff" : fill}" stroke="${outOfRange ? fill : "#fff"}" stroke-width="2"/>
       <g font-size="13" font-weight="700" fill="${fill}" text-anchor="end">
         <text x="${plot.right - 4}" y="${noteY}">${rSub} = ${fmt(dCm, 1)} cm</text>
         <text x="${plot.right - 4}" y="${noteY + 18}">${fSub} = ${fmtForce(fVal)} N</text>
@@ -250,34 +251,47 @@
     </svg>`;
   }
 
-  function renderNetGraph(p, scale, vis) {
+  function renderNetGraph(p, vis) {
     const f = forces(p.u, p);
-    const { step, ym } = scale;
-    const mapX = u => plot.left + (u + 0.6) / 1.2 * (plot.right - plot.left);
-    const mapY = val => plot.bottom - (val + ym) / (2 * ym) * (plot.bottom - plot.top);
-    const clampPlot = val => Math.max(-ym, Math.min(ym, val));
+    const mapX = xCm => plot.left + (xCm + X_MAX) / (2 * X_MAX) * (plot.right - plot.left);
+    const mapY = val => plot.bottom - (val + F_MAX) / (2 * F_MAX) * (plot.bottom - plot.top);
+    const ySafe = val => Math.max(plot.top - 40, Math.min(plot.bottom + 40, mapY(val)));
+    const clampDot = val => Math.max(plot.top + 3, Math.min(plot.bottom - 3, mapY(val)));
 
-    const px = mapX(p.u);
-    const yA = mapY(clampPlot(f.a));
-    const yB = mapY(clampPlot(f.b));
-    const yNet = mapY(clampPlot(f.net));
+    const xCmNow = p.u * p.r;
+    const px = Math.max(plot.left + 3, Math.min(plot.right - 3, mapX(xCmNow)));
+    const yA = clampDot(f.a);
+    const yB = clampDot(f.b);
+    const yNet = clampDot(f.net);
+    const netOut = Math.abs(f.net) > F_MAX;
     const y0 = mapY(0), x0 = mapX(0);
 
-    const grid = [-2 * step, -step, 0, step, 2 * step].map(v => {
+    const grid = [-2 * F_STEP, -F_STEP, 0, F_STEP, 2 * F_STEP].map(v => {
       const yy = mapY(v), isZero = v === 0;
       return `<path d="M${plot.left} ${pt(yy)}H${plot.right}" stroke="${isZero ? color.axis : color.grid}" stroke-width="${isZero ? 1.3 : 1}"/>
         <text x="${plot.left - 6}" y="${pt(yy + 4)}" text-anchor="end">${v === 0 ? "0" : fmtForce(v)}</text>`;
     }).join("");
 
-    const xTicks = [[-0.5, fmt(-0.5 * p.r, 1)], [0, "0"], [0.5, fmt(0.5 * p.r, 1)]].map(([u, txt]) =>
-      `<path d="M${pt(mapX(u))} ${plot.bottom - 4}v7" stroke="${color.axis}"/>
-      <text x="${pt(mapX(u))}" y="222" text-anchor="middle">${txt}</text>`).join("");
+    const xTicks = [-10, -5, 0, 5, 10].map(v =>
+      `<path d="M${pt(mapX(v))} ${plot.bottom - 4}v7" stroke="${color.axis}"/>
+      <text x="${pt(mapX(v))}" y="222" text-anchor="middle">${v < 0 ? "−" : ""}${Math.abs(v)}</text>`).join("");
 
-    // 中點 u = 0 處的一階泰勒線性展開：F_x(u) ≈ F_x(0) - 2k(Q_A + Q_B)q/r² · u
+    // 中點 u = 0 處的一階泰勒線性展開：F_x(x) ≈ F_x(0) - 2k(Q_A + Q_B)q/r² · (x / r)
     const rM = p.r / 100;
     const f0 = forces(0, p).net;
     const slopeU = -2 * K * (p.qa + p.qb) * p.q * 1e-12 / (rM * rM);
-    const linFn = u => clampPlot(f0 + slopeU * u);
+    const linFn = xCm => f0 + (slopeU / p.r) * xCm;
+
+    const xLo = Math.max(-X_MAX, -0.92 * p.r);
+    const xHi = Math.min(X_MAX, 0.92 * p.r);
+    const clipId = "rf-clip-net";
+
+    const asymptotes = p.r <= X_MAX
+      ? `<path d="M${pt(mapX(-p.r))} ${plot.top}V${plot.bottom}" stroke="${color.a}" stroke-opacity=".35" stroke-dasharray="3 3"/>
+         <text x="${pt(mapX(-p.r))}" y="${plot.top + 11}" text-anchor="middle" fill="${color.a}" font-size="10.5" font-weight="700">A</text>
+         <path d="M${pt(mapX(p.r))} ${plot.top}V${plot.bottom}" stroke="${color.b}" stroke-opacity=".35" stroke-dasharray="3 3"/>
+         <text x="${pt(mapX(p.r))}" y="${plot.top + 11}" text-anchor="middle" fill="${color.b}" font-size="10.5" font-weight="700">B</text>`
+      : "";
 
     const legend =
       `<path d="M74 36h15" stroke="${color.net}" stroke-width="3.2"/><text x="93" y="40">合力</text>` +
@@ -285,26 +299,32 @@
       `<path d="M170 36h15" stroke="${color.b}" stroke-opacity=".55" stroke-width="2.4"/><text x="189" y="40">B</text>` +
       `<path d="M212 36h15" stroke="${color.muted}" stroke-width="2.2" stroke-dasharray="4 3"/><text x="231" y="40">一次近似</text>`;
 
-    return `<svg data-graph-kind="net" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 248" preserveAspectRatio="xMidYMid meet" role="img" aria-label="合力與位移關係圖，x = ${fmt(p.u * p.r, 1)} cm，Fₓ = ${fmtForce(f.net)} N">
+    return `<svg data-graph-kind="net" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 248" preserveAspectRatio="xMidYMid meet" role="img" aria-label="合力與位移關係圖，x = ${fmt(xCmNow, 1)} cm，Fₓ = ${fmtForce(f.net)} N">
       <title>合力 Fₓ–x 關係圖</title>
+      <defs><clipPath id="${clipId}"><rect x="${plot.left}" y="${plot.top}" width="${plot.right - plot.left}" height="${plot.bottom - plot.top}"/></clipPath></defs>
       <text x="12" y="20" fill="${color.net}" font-size="15.5" font-weight="700">合力 F${sub("x")}–x 關係（向右為正）</text>
       <text x="${plot.right}" y="20" text-anchor="end" fill="${color.net}" font-size="12.5" font-weight="700">F${sub("x")} = ${fmtForce(f.net)} N</text>
       <text x="10" y="40" fill="${color.ink}" font-size="12.5" font-weight="700">F${sub("x")} (N)</text>
       <g font-size="12" fill="${color.ink}">${legend}</g>
-      <rect x="${pt(mapX(-0.15))}" y="${plot.top}" width="${pt(mapX(0.15) - mapX(-0.15))}" height="${plot.bottom - plot.top}" fill="${color.band}"/>
+      <g clip-path="url(#${clipId})">
+        <rect x="${pt(mapX(-0.15 * p.r))}" y="${plot.top}" width="${pt(mapX(0.15 * p.r) - mapX(-0.15 * p.r))}" height="${plot.bottom - plot.top}" fill="${color.band}"/>
+      </g>
       <g font-size="12" fill="${color.muted}">${grid}${xTicks}</g>
+      ${asymptotes}
       <path d="M${plot.left} ${plot.bottom}H${plot.right}M${pt(x0)} ${plot.top}V${plot.bottom}" stroke="${color.axis}" fill="none" stroke-width="1.2"/>
       <text x="${plot.right}" y="241" fill="${color.ink}" font-size="12.5" font-weight="700" text-anchor="end">位移 x（cm）</text>
       <text x="${pt(x0)}" y="62" text-anchor="middle" fill="${color.a}" font-size="11.5" font-weight="600">|x| ≪ r</text>
-      ${vis.approx ? `<path d="${trace(-0.6, 0.6, mapX, mapY, linFn, 40)}" fill="none" stroke="${color.muted}" stroke-width="2.1" stroke-dasharray="6 4"/>` : ""}
-      ${vis.a ? `<path d="${trace(-0.55, 0.55, mapX, mapY, u => clampPlot(forces(u, p).a))}" fill="none" stroke="${color.a}" stroke-opacity=".48" stroke-width="2.2" stroke-linecap="round"/>` : ""}
-      ${vis.b ? `<path d="${trace(-0.55, 0.55, mapX, mapY, u => clampPlot(forces(u, p).b))}" fill="none" stroke="${color.b}" stroke-opacity=".48" stroke-width="2.2" stroke-linecap="round"/>` : ""}
-      ${vis.net ? `<path d="${trace(-0.58, 0.58, mapX, mapY, u => clampPlot(forces(u, p).net), 160)}" fill="none" stroke="${color.net}" stroke-width="3.3" stroke-linecap="round"/>` : ""}
+      <g clip-path="url(#${clipId})">
+        ${vis.approx ? `<path d="${trace(-X_MAX, X_MAX, mapX, ySafe, linFn, 40)}" fill="none" stroke="${color.muted}" stroke-width="2.1" stroke-dasharray="6 4"/>` : ""}
+        ${vis.a ? `<path d="${trace(xLo, xHi, mapX, ySafe, x => forces(x / p.r, p).a, 140)}" fill="none" stroke="${color.a}" stroke-opacity=".48" stroke-width="2.2" stroke-linecap="round"/>` : ""}
+        ${vis.b ? `<path d="${trace(xLo, xHi, mapX, ySafe, x => forces(x / p.r, p).b, 140)}" fill="none" stroke="${color.b}" stroke-opacity=".48" stroke-width="2.2" stroke-linecap="round"/>` : ""}
+        ${vis.net ? `<path data-curve="net" d="${trace(xLo, xHi, mapX, ySafe, x => forces(x / p.r, p).net, 180)}" fill="none" stroke="${color.net}" stroke-width="3.3" stroke-linecap="round"/>` : ""}
+      </g>
       <path d="M${pt(px)} ${pt(yB)}V${pt(yA)}" stroke="${color.muted}" stroke-opacity=".55" stroke-dasharray="3 3" fill="none"/>
       <path d="M${pt(px)} ${pt(y0)}V${pt(yNet)}" stroke="${color.net}" stroke-width="2.2" stroke-opacity=".75" fill="none"/>
       ${vis.a ? `<circle data-net-comp="A" cx="${pt(px)}" cy="${pt(yA)}" r="4" fill="${color.a}" stroke="#fff" stroke-width="1.6"/>` : ""}
       ${vis.b ? `<circle data-net-comp="B" cx="${pt(px)}" cy="${pt(yB)}" r="4" fill="${color.b}" stroke="#fff" stroke-width="1.6"/>` : ""}
-      ${vis.net ? `<circle data-point="current" data-f="${f.net}" cx="${pt(px)}" cy="${pt(yNet)}" r="5.3" fill="${color.net}" stroke="#fff" stroke-width="2"/>` : ""}
+      ${vis.net ? `<circle data-point="current" data-f="${f.net}" cx="${pt(px)}" cy="${pt(yNet)}" r="5.3" fill="${netOut ? "#fff" : color.net}" stroke="${netOut ? color.net : "#fff"}" stroke-width="2"/>` : ""}
     </svg>`;
   }
 
@@ -375,7 +395,6 @@
 
     function render() {
       const f = forces(p.u, p);
-      const scale = verticalScale(p);
       const xCm = p.u * p.r;
       $("#rf-out-qa").textContent = `${fmtQ(p.qa)} μC`;
       $("#rf-out-qb").textContent = `${fmtQ(p.qb)} μC`;
@@ -384,10 +403,10 @@
       for (const k of ["qa", "qb", "q", "r"]) $("#rf-" + k).value = p[k];
       range.value = p.u;
       out.textContent = `x = ${xCm > 0.005 ? "+" : ""}${fmt(xCm, 1)} cm（${p.u > 0.005 ? "+" : ""}${fmt(p.u)} r） ｜ Fₐ = ${fmtForce(f.a)} N · Fᵦ = ${fmtForce(f.b)} N · 合力 = ${fmtForce(f.net)} N`;
-      stageEl.innerHTML = renderStage(p, scale.ym, vis);
-      cardA.innerHTML = renderDistGraph("A", p, scale);
-      cardB.innerHTML = renderDistGraph("B", p, scale);
-      cardNet.innerHTML = renderNetGraph(p, scale, vis);
+      stageEl.innerHTML = renderStage(p, vis);
+      cardA.innerHTML = renderDistGraph("A", p);
+      cardB.innerHTML = renderDistGraph("B", p);
+      cardNet.innerHTML = renderNetGraph(p, vis);
     }
 
     function stopPlay() {
