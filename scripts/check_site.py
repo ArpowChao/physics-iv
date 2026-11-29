@@ -120,14 +120,63 @@ def run(base, out):
         page.locator(".full-btn").click()
         page.wait_for_function("!document.querySelector('.is-full')")
 
+        # 電場中的等加速度運動（取代舊的平行板偏轉）：y = VL²/(4dU)、與粒子無關；U = 0 由靜止加速，動能 = qΔV
         go("labs/deflect")
-        page.wait_for_function("document.querySelector('[data-ro=y]').textContent.includes('cm')")
-        y_electron = ro("y")
-        assert ro("y") == "0.469 cm（向上）", ro("y")
-        page.locator("#kc-kind").select_option("proton")
-        assert ro("y") == "0.469 cm（向下）" and ro("v0") != "—"
-        slide("V", 400)
-        assert "撞到" in ro("y")
+        page.locator(".bs-canvas canvas").wait_for(state="attached")
+        rd = lambda k: page.locator(f'[data-r="{k}"]').inner_text()
+        page.wait_for_function("document.querySelector('[data-r=y]').textContent.includes('cm')")
+        assert rd("y") == "0.469 cm（向上）" and rd("f") == "0.469 cm", (rd("y"), rd("f"))
+        page.locator('[data-kind="proton"]').click()
+        assert rd("y") == "0.469 cm（向下）" and rd("v0") != "—", rd("y")
+        sv = lambda **o: page.evaluate("(o)=>document.querySelector('#scene-root').sceneApi.solve(o)", o)
+        hi = sv(kind="electron", V=400)
+        assert hi["hit"] and hi["hitWhere"] == "上板", hi
+        rest = sv(kind="electron", U=0, V=150, d=2)
+        assert rest["hit"] and rest["xHit"] == 0 and abs(rest["dK"] - 75) < 1e-9 and rest["hitWhere"] == "上板", rest
+        al = sv(kind="alpha", U=1000, V=150, d=2, alpha=0)
+        assert abs(al["zEnd"] * 100 + .469) < 1e-3
+        # 斜射：x 方向等速、末速 vz = vz0 + a t；動能變化 = q × 經過的電位差
+        sk = sv(kind="electron", U=800, V=-200, d=3, alpha=20)
+        import math
+        me, e = 9.109e-31, 1.602e-19
+        assert abs(.5 * me * (sk["vx"] ** 2 + sk["vzEnd"] ** 2) / e - (800 + sk["dK"])) < 1e-6 * 800, sk
+        for kind in ["electron", "proton", "alpha"]:
+            page.locator(f'[data-kind="{kind}"]').click()
+            assert not page.locator(".bs-wrap").evaluate("(e)=>/NaN|Infinity/.test(e.innerText)")
+
+        # 電場中的單擺：g′ = |g + qE/m|、tan θ = qE/mg、T = 2π√(L/g′)，數值積分週期與橢圓積分一致
+        go("labs/efield-pendulum")
+        page.locator(".bs-canvas canvas").wait_for(state="attached")
+        api = "document.querySelector('#scene-root').sceneApi"
+        pst = lambda **o: page.evaluate(f"(o)=>{{{api}.set(o);return {{...{api}.state(), sim: {api}.simPeriod()}}}}", o)
+        s0 = pst(q=0)
+        assert abs(s0["Ts"] - 2 * math.pi * (1 / 9.8) ** .5) < 1e-9 and abs(s0["theq"]) < 1e-9
+        s1 = pst(q=10, E=5, m=10, beta=0, L=1, A=4)
+        assert abs(s1["G"] - (9.8 ** 2 + 25) ** .5) < 1e-9 and abs(s1["theq"] - math.degrees(math.atan(5 / 9.8))) < 1e-9
+        assert abs(s1["sim"] / s1["TA"] - 1) < 1e-4 and abs(s1["TA"] / s1["Ts"] - 1) < 1e-3, s1
+        s2 = pst(beta=90, A=40)
+        assert abs(s2["G"] - 4.8) < 1e-9 and s2["Ts"] > s0["Ts"] and abs(s2["sim"] / s2["TA"] - 1) < 1e-4 and s2["TA"] > s2["Ts"] * 1.02
+        s3 = pst(beta=270, q=-10, A=10)
+        assert abs(s3["G"] - 4.8) < 1e-9
+        flat = pst(beta=90, q=10, E=9.8, m=10)
+        assert not flat["ok"] and "抵消" in rd("note"), flat
+        assert not page.locator(".bs-wrap").evaluate("(e)=>/NaN/.test(e.innerText)")
+
+        # 帶電圓環：小振幅 T = 2π√(mR³/kQq)；大振幅週期變長；數值積分與能量積分一致；F 在 x = R/√2 最大
+        go("labs/ring-shm")
+        page.locator(".bs-canvas canvas").wait_for(state="attached")
+        rst = lambda **o: page.evaluate(f"(o)=>{{{api}.set(o);return {{...{api}.state(), sim: {api}.simPeriod()}}}}", o)
+        r0 = rst(R=10, Q=2, q=1, m=10, A=.5)
+        T0 = 2 * math.pi * (0.01 * 0.1 ** 3 / (8.988e9 * 2e-6 * 1e-6)) ** .5
+        assert abs(r0["T0"] - T0) < 1e-12 and abs(r0["TA"] / T0 - 1) < 2e-3 and abs(r0["sim"] / r0["TA"] - 1) < 2e-3, r0
+        r1 = rst(A=10)
+        assert r1["TA"] / r1["T0"] > 1.2 and abs(r1["sim"] / r1["TA"] - 1) < 2e-3, r1
+        r2 = rst(A=2, R=20)
+        assert abs(r2["T0"] / T0 - 2 ** 1.5) < 1e-9
+        rst(R=10)
+        fx = page.evaluate(f"[{api}.force(0.06), {api}.force(0.1/Math.SQRT2), {api}.force(0.08)]")
+        assert fx[1] <= fx[0] + 1e-12 and fx[1] <= fx[2] + 1e-12 and fx[0] < 0, fx
+        assert not page.locator(".bs-wrap").evaluate("(e)=>/NaN/.test(e.innerText)")
 
         go("labs/b-particle")
         assert ro("r") == "10.4 cm" and ro("turn") == "逆時針", (ro("r"), ro("turn"))
@@ -264,7 +313,7 @@ def run(base, out):
         assert len(seen_sections) == 12
 
         routes = ["home", "course", "course/chapter-2", "course/2-4", "course/1-2/1", "course/3-3/2",
-                  "labs", "labs/coulomb-law", "labs/efield", "labs/deflect", "labs/b-particle", "labs/dc-motor", "labs/magnet-coil", "labs/biot-savart",
+                  "labs", "labs/coulomb-law", "labs/efield", "labs/deflect", "labs/efield-pendulum", "labs/ring-shm", "labs/b-particle", "labs/dc-motor", "labs/magnet-coil", "labs/biot-savart",
                   "concepts", "concepts/3", "practice", "practice/1", "practice/2", "practice/3", "reference"]
         for width in [320, 390, 768, 1024, 1440]:
             page.set_viewport_size({"width": width, "height": 940})

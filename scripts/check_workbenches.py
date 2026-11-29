@@ -38,7 +38,7 @@ def run(base, out):
 
         go("labs")
         # 情境實驗與 3D 空間圖同一份清單：7 個情境實驗＋15 個工作臺情境
-        assert page.locator(".sim-card").count() == 24
+        assert page.locator(".sim-card").count() == 26
         modes = page.evaluate("EM.workbenches.flatMap(b=>b.modes.map(m=>['labs/'+b.id+'/'+m.id,m.controls]))")
         assert len(modes) == 15
         for route, controls in modes:

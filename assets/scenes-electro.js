@@ -426,111 +426,6 @@
   /* =====================================================================
    * 帶電粒子在平行板間的偏轉
    * ===================================================================== */
-  const particles = {electron: {name: "電子", q: -E_CHARGE, m: M_E}, proton: {name: "質子", q: E_CHARGE, m: M_P}, alpha: {name: "α 粒子", q: 2 * E_CHARGE, m: 6.645e-27}};
-  function mountDeflect(root) {
-    const ui = build(root, {
-      controls: [
-        {type: "select", id: "kind", label: "粒子", value: "electron", options: Object.entries(particles).map(([k, p]) => [k, p.name])},
-        {type: "range", id: "U", label: "加速電壓 U", min: 100, max: 2000, step: 50, value: 1000, unit: "V"},
-        {type: "range", id: "V", label: "偏轉電壓 V（上板 − 下板）", min: -400, max: 400, step: 10, value: 150, unit: "V"},
-        {type: "range", id: "d", label: "板距 d", min: 1, max: 4, step: 0.5, value: 2, unit: "cm"},
-        {type: "buttons", items: [{id: "fire", label: "發射", primary: true}, {id: "clear", label: "清除軌跡"}]},
-        {type: "check", id: "keep", label: "保留先前的軌跡", value: true}
-      ],
-      readouts: [["v0", "入射速率 v₀"], ["E", "板間電場 E = V/d"], ["a", "加速度 a"], ["t", "通過平行板的時間"], ["y", "離開平行板時的偏移 y"], ["Y", "螢光幕上的偏移 Y"]],
-      note: "粒子先經加速電壓 U 加速，再水平射入長 5 cm 的平行板，螢光幕在平行板右端外 10 cm。動畫速度已大幅放慢。"
-    });
-    const cv = ui.canvas, PL = 5, X0 = 4, D = 10, XS = X0 + PL + D;
-    let shots = [], flying = null, boxes = [], view = {s: 20, w: 800, h: 400};
-    function solve() {
-      const p = particles[ui.get("kind")], U = ui.get("U"), V = ui.get("V"), d = ui.get("d") / 100, L = PL / 100;
-      const v0 = Math.sqrt(2 * Math.abs(p.q) * U / p.m), E = V / d, a = -p.q * E / p.m;   // y 向上；V>0 時電場向下
-      const tIn = L / v0;
-      let yExit = 0.5 * a * tIn * tIn, hit = null, tHit = null;
-      if (Math.abs(yExit) >= d / 2) { tHit = Math.sqrt(d / Math.abs(a)); hit = a > 0 ? "上板" : "下板"; }
-      const vyExit = a * tIn, Y = hit ? null : yExit + vyExit / v0 * (D / 100);
-      return {p, U, V, d, v0, E, a, tIn, yExit, hit, tHit, Y};
-    }
-    function path(sol) {             // 回傳世界座標 (cm, y 向上) 的軌跡點
-      const pts = [[1, 0], [X0, 0]], tEnd = sol.hit ? sol.tHit : sol.tIn;
-      for (let k = 1; k <= 60; k++) { const t = tEnd * k / 60; pts.push([X0 + sol.v0 * t * 100, 0.5 * sol.a * t * t * 100]); }
-      if (!sol.hit) pts.push([XS, sol.Y * 100]);
-      return pts;
-    }
-    function draw() {
-      const h = stageHeight(cv, 0.55, 300, 480);
-      const {ctx, w} = fitCanvas(cv, h);
-      view = {s: w / 21, w, h};
-      const s = view.s, L = makeLabeler(ctx, w, h), cy = h / 2, P = (x, y) => [x * s, cy - y * s], sol = solve(), d = ui.get("d");
-      ctx.fillStyle = C.paper; ctx.fillRect(0, 0, w, h);
-      grid(ctx, w, h, s, 0, cy % s, 5);
-      // 電子槍
-      ctx.fillStyle = "#c9d5d8"; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.roundRect(0.2 * s, cy - 0.6 * s, 0.8 * s, 1.2 * s, 4); ctx.fill(); ctx.stroke();
-      L.label("加速 U", 0.6 * s, cy - 0.9 * s, {size: 11, color: C.muted});
-      // 平行板
-      const [px0, ptop] = P(X0, d / 2), [px1, pbot] = P(X0 + PL, -d / 2), V = ui.get("V");
-      for (const [y, sign] of [[ptop - 6, V > 0 ? "+" : V < 0 ? "−" : ""], [pbot, V > 0 ? "−" : V < 0 ? "+" : ""]]) {
-        ctx.fillStyle = sign === "+" ? "#e8908a" : sign === "−" ? "#8fb0e8" : "#c3cdd0";
-        ctx.fillRect(px0, y, px1 - px0, 6);
-        if (sign) for (let x = px0 + 10; x < px1 - 4; x += Math.max(16, (px1 - px0) / 6)) L.label(sign, x, y < cy ? y - 4 : y + 20, {size: 14, color: sign === "+" ? C.red : C.blue, bold: true});
-      }
-      if (V !== 0) for (let x = px0 + (px1 - px0) / 8; x < px1; x += (px1 - px0) / 4) arrow(ctx, x, V > 0 ? ptop + 4 : pbot - 4, x, V > 0 ? pbot - 4 : ptop + 4, "rgba(77,127,214,.55)", 1.4, 7);
-      if (V !== 0) L.label("E", px0 + (px1 - px0) * .5, cy + 4, {size: 13, color: C.field, bold: true, plate: true});
-      // 螢光幕
-      const [sx] = P(XS, 0);
-      ctx.fillStyle = "#e3ecd9"; ctx.strokeStyle = "#7b9a6a"; ctx.fillRect(sx - 3, 6, 6, h - 12); ctx.strokeRect(sx - 3, 6, 6, h - 12);
-      L.label("螢光幕", sx - 6, 18, {size: 11, color: C.muted, align: "right"});
-      // 軌跡
-      const kept = ui.get("keep") ? shots : shots.slice(-1);
-      kept.forEach((sh, n) => {
-        const last = n === kept.length - 1;
-        ctx.strokeStyle = sh.color; ctx.globalAlpha = last ? 1 : 0.45; ctx.lineWidth = last ? 2.4 : 1.6;
-        ctx.beginPath(); sh.pts.slice(0, last && flying ? flying.k + 1 : sh.pts.length).forEach(([x, y], k) => { const [a, b] = P(x, y); k ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); ctx.stroke();
-        ctx.globalAlpha = 1;
-        if (!sh.sol.hit && (!last || !flying)) { const [a, b] = P(XS, sh.sol.Y * 100); ctx.fillStyle = sh.color; ctx.beginPath(); ctx.arc(a, b, 4.5, 0, TAU); ctx.fill(); }
-      });
-      if (flying) {
-        const sh = shots[shots.length - 1], [x, y] = flying.pos, [a, b] = P(x, y), inside = x > X0 && x < X0 + PL;
-        if (inside && sol.V !== 0) { const dir = Math.sign(sh.sol.a); arrow(ctx, a, b, a, b - dir * 26, C.red, 2.4, 8); L.label("F", a + 10, b - dir * 22, {size: 12, color: C.red, bold: true}); }
-        ctx.fillStyle = sh.color; ctx.beginPath(); ctx.arc(a, b, 5, 0, TAU); ctx.fill();
-      }
-      L.label(`L = ${PL} cm，d = ${ui.get("d")} cm`, (px0 + px1) / 2, Math.min(h - 6, pbot + 44), {size: 11, color: C.muted, plate: true});
-      boxes = L.boxes;
-    }
-    function readouts() {
-      const r = solve();
-      ui.ro("v0", num(r.v0) + " m/s"); ui.ro("E", num(Math.abs(r.E)) + " N/C"); ui.ro("a", num(Math.abs(r.a)) + " m/s²");
-      ui.ro("t", num(r.hit ? r.tHit : r.tIn) + " s" + (r.hit ? "（撞板）" : ""));
-      const side = v => Math.abs(v) < 1e-12 ? "" : v > 0 ? "（向上）" : "（向下）";
-      ui.ro("y", r.hit ? `撞到${r.hit}` : num(Math.abs(r.yExit) * 100) + " cm" + side(r.yExit));
-      ui.ro("Y", r.hit ? "—" : num(Math.abs(r.Y) * 100) + " cm" + side(r.Y));
-    }
-    const palette = [C.violet, C.teal, C.amber, C.blue, C.red, C.green];
-    function fire() {
-      const sol = solve(), pts = path(sol);
-      shots.push({sol, pts, color: palette[shots.length % palette.length]});
-      if (shots.length > 6) shots.shift();
-      flying = {k: 0, t: 0, pos: pts[0]};
-    }
-    const stop = loop(dt => {
-      if (flying) {
-        const sh = shots[shots.length - 1], total = sh.pts.length - 1;
-        flying.t += dt / 1.6; const f = Math.min(1, flying.t), idx = f * total, k = Math.floor(idx), u = idx - k;
-        const a = sh.pts[k], b = sh.pts[Math.min(total, k + 1)];
-        flying.k = k + 1; flying.pos = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
-        if (f >= 1) flying = null;
-      }
-      draw();
-    });
-    for (const id of ["kind", "U", "V", "d"]) ui.on(id, () => { readouts(); fire(); });
-    ui.on("fire", fire); ui.on("clear", () => { shots = []; flying = null; });
-    ui.on("keep", draw);
-    readouts(); fire();
-    root.sceneApi = {boxes: () => boxes, solve};
-    return stop;
-  }
-
   EM.scenes.push(
     {id: "coulomb-law", title: "庫侖定律：兩個與三個點電荷", sections: ["1-1"], chapter: 1,
       lead: "距離加倍，靜電力變成幾倍？三個電荷時，力要怎麼加？",
@@ -543,13 +438,7 @@
       description: "拖曳點電荷與測點，畫出電場方向、電力線、等電位線與電位色圖。",
       steps: ["單一電荷：電場箭頭與等電位線有什麼關係？", "等量異號：把 P 拖到中垂線上，V 與 |E| 各是多少？", "等量同號：把 P 拖到兩電荷正中間，V 與 |E| 各是多少？", "+4 與 −1：找出電場為 0 的點，它在兩電荷之間嗎？", "打開剖面圖，比較 V 的斜率與 Eₓ 的關係。"],
       takeaway: "電力線與等電位線處處垂直；電場指向電位降低的方向，等電位線越密，電場越強。E = 0 與 V = 0 是兩回事。",
-      mount: mountField},
-    {id: "deflect", title: "帶電粒子在平行板間的偏轉", sections: ["1-3"], chapter: 1,
-      lead: "電子與質子用同樣的電壓加速、再射入同樣的平行板，偏轉一樣嗎？",
-      description: "調整加速電壓、偏轉電壓與板距，看拋物線軌跡與螢光幕上的光點。",
-      steps: ["偏轉電壓加倍，螢光幕上的偏移 Y 變成幾倍？", "加速電壓加倍，Y 變成幾倍？", "把電子換成質子、α 粒子（U、V 不變），軌跡有什麼不同？", "板距 d 縮小一半會怎樣？什麼時候粒子會撞到板？"],
-      takeaway: "板間電場均勻，粒子做類拋體運動：y = VL²/(4dU)。只要電荷同號，偏移量與粒子的質量、電量無關。",
-      mount: mountDeflect}
+      mount: mountField}
   );
   EM.sceneOverlaps = overlaps;
 })();
