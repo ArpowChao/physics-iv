@@ -6,81 +6,54 @@ from playwright.sync_api import sync_playwright
 
 
 def check_restoring_force(page):
-    player = page.locator(".rf-player")
-    diagram = player.locator("[data-rf-diagram]")
-    graph = player.locator("[data-rf-graph]")
-    displacement = player.locator("#rf-displacement")
+    sim = page.locator(".rf-sim")
+    diagram = sim.locator("[data-rf-diagram]")
+    graphs = sim.locator("[data-rf-graphs]")
+    displacement = sim.locator("#rf-displacement")
 
-    def action(name):
-        player.locator(f'[data-rf-action="{name}"]').click()
+    assert diagram.locator("svg[role=img]").is_visible()
+    for kind in ("A", "B", "net"):
+        assert graphs.locator(f'svg[data-graph-kind="{kind}"]').is_visible(), kind
 
-    def check_stage(mode, stage):
-        page.locator(f'.rf-player[data-mode="{mode}"][data-stage="{stage}"]').wait_for(timeout=9000)
-        assert diagram.locator("svg[role=img]").is_visible()
-        assert graph.is_visible() == (stage == 3)
-        assert graph.locator("svg").count() == int(stage == 3)
-
-    def marks(attribute):
-        return set(diagram.locator(f"[{attribute}]").evaluate_all(
-            "(els, attr) => els.map(el => el.getAttribute(attr))", attribute
-        ))
-
-    for stage, sources, forces in [
-        (0, {"A"}, {"A"}),
-        (1, {"B"}, {"B"}),
-        (2, {"A", "B"}, {"A", "B", "net"}),
-        (3, {"A", "B"}, {"A", "B", "net"}),
-    ]:
-        if stage:
-            action("next")
-        check_stage("midpoint", stage)
-        assert marks("data-source") == sources and marks("data-force") == forces
-
-    point = graph.locator('[data-point="current"]')
-    plotted = []
-    for x in [-.24, 0, .24]:
+    dot_a = graphs.locator('[data-point="A"]')
+    dot_b = graphs.locator('[data-point="B"]')
+    dot_net = graphs.locator('[data-point="current"]')
+    pts_a, pts_b, pts_net = [], [], []
+    for x in [-.3, 0, .3]:
         displacement.fill(str(x))
         for force, expected in [("A", 1 / (1 + x)**2), ("B", -1 / (1 - x)**2),
                                 ("net", 1 / (1 + x)**2 - 1 / (1 - x)**2)]:
             value = float(diagram.locator(f'[data-force="{force}"]').get_attribute("data-value"))
             assert math.isclose(value, expected, abs_tol=.005), (x, force, value, expected)
-        plotted.append((float(point.get_attribute("cx")), float(point.get_attribute("cy"))))
-    # Moving right increases screen x and lowers the signed restoring force on the graph.
-    for (x1, y1), (x2, y2) in zip(plotted, plotted[1:]):
-        assert x1 < x2 and y1 < y2
+        d_a, d_b = 1 + x, 1 - x
+        assert math.isclose(float(dot_a.get_attribute("data-d")), d_a, abs_tol=1e-6)
+        assert math.isclose(float(dot_a.get_attribute("data-f")), 1 / d_a**2, abs_tol=1e-6)
+        assert math.isclose(float(dot_b.get_attribute("data-d")), d_b, abs_tol=1e-6)
+        assert math.isclose(float(dot_b.get_attribute("data-f")), 1 / d_b**2, abs_tol=1e-6)
+        assert math.isclose(float(dot_net.get_attribute("data-f")), 1 / d_a**2 - 1 / d_b**2, abs_tol=1e-6)
+        pts_a.append((float(dot_a.get_attribute("cx")), float(dot_a.get_attribute("cy"))))
+        pts_b.append((float(dot_b.get_attribute("cx")), float(dot_b.get_attribute("cy"))))
+        pts_net.append((float(dot_net.get_attribute("cx")), float(dot_net.get_attribute("cy"))))
 
-    action("scan")
-    page.wait_for_function("Number(document.querySelector('#rf-displacement').value) < 0")
-    displacement.fill("0.1")
-    assert player.locator('[data-rf-action="scan"]').get_attribute("aria-pressed") == "false"
-    action("prev")
-    check_stage("midpoint", 2)
-    action("restart")
-    check_stage("midpoint", 0)
-    player.locator('[data-rf-mode="ring"]').click()
-    for stage in range(4):
-        if stage:
-            action("next")
-        check_stage("ring", stage)
-        layers = marks("data-ring-layer")
-        if stage < 2:
-            assert "pair" in layers and "resultant" not in layers
-            assert ("components" in layers) == (stage == 1)
-        else:
-            assert "resultant" in layers
-    ring_point = graph.locator("[data-ring-point]")
-    heights = []
-    for x in [0, .70, 4]:
-        displacement.fill(str(x))
-        heights.append(float(ring_point.get_attribute("cy")))
-        assert not diagram.evaluate("el => /NaN|Infinity/.test(el.innerHTML)")
-    assert heights[0] > heights[2] > heights[1], heights
-    action("restart")
-    check_stage("ring", 0)
-    action("play")
-    for stage in range(1, 4):
-        check_stage("ring", stage)
-    assert player.locator('[data-rf-action="play"]').get_attribute("aria-pressed") == "false"
+    # Moving right moves A's point down-right, B's point up-left, and Net's point down-right.
+    assert [p[0] for p in pts_a] == sorted(p[0] for p in pts_a) and [p[1] for p in pts_a] == sorted(p[1] for p in pts_a)
+    assert [p[0] for p in pts_b] == sorted((p[0] for p in pts_b), reverse=True) and [p[1] for p in pts_b] == sorted((p[1] for p in pts_b), reverse=True)
+    assert [p[0] for p in pts_net] == sorted(p[0] for p in pts_net) and [p[1] for p in pts_net] == sorted(p[1] for p in pts_net)
+
+    # Fullscreen toggle fills viewport and restores cleanly.
+    page.locator(".scene-fullbar button").click()
+    page.wait_for_function("document.querySelector('#scene-root').classList.contains('is-full')")
+    assert sim.bounding_box()["height"] > 700
+    page.locator(".scene-fullbar button").click()
+    page.wait_for_function("!document.querySelector('#scene-root').classList.contains('is-full')")
+
+    # Play, pause, zero, and reset controls
+    sim.locator('[data-rf-act="play"]').click()
+    page.wait_for_function("document.querySelector('[data-rf-act=\"play\"]').getAttribute('aria-pressed') === 'true'")
+    sim.locator('[data-rf-act="zero"]').click()
+    assert math.isclose(float(displacement.input_value()), 0, abs_tol=1e-6)
+    sim.locator('[data-rf-act="reset"]').click()
+    assert math.isclose(float(displacement.input_value()), .24, abs_tol=1e-6)
 
 
 def run(base, out):
@@ -423,18 +396,13 @@ def run(base, out):
             for route in routes:
                 go(route)
                 if route == "labs/restoring-force":
-                    for mode in ["midpoint", "ring"]:
-                        if mode == "ring":
-                            page.locator('[data-rf-mode="ring"]').click()
-                        for _ in range(3):
-                            page.locator('[data-rf-action="next"]').click()
-                        panels = page.locator("[data-rf-diagram] svg, [data-rf-graph] svg")
-                        assert panels.count() == 2 and panels.evaluate_all(
-                            """els => els.every(el => {
-                                const rect = el.getBoundingClientRect();
-                                return rect.width >= 190 && rect.left >= 0 && rect.right <= innerWidth + 1;
-                            })"""
-                        ), (width, mode, "force graphics")
+                    panels = page.locator("[data-rf-diagram] svg, [data-rf-graphs] svg")
+                    assert panels.count() == 4 and panels.evaluate_all(
+                        """els => els.every(el => {
+                            const rect = el.getBoundingClientRect();
+                            return rect.width >= 190 && rect.left >= 0 && rect.right <= innerWidth + 1;
+                        })"""
+                    ), (width, "force graphics")
                 assert page.evaluate("document.documentElement.scrollWidth === innerWidth"), (width, route)
                 assert page.locator("main p:not(.eyebrow):visible, .options label span:last-child:visible, .check-options button span:last-child:visible").evaluate_all(
                     """elements => elements.every(e => {
