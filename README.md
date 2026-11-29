@@ -13,6 +13,13 @@
 
 來源為全華課本第 1–3 章、[108 自然科學領域課綱](https://stv.naer.edu.tw/data/course_outline/pta_18538_240851_60502.pdf)（加深加廣選修，印刷頁 42–43、47–48、195–196）與 Krathwohl 的修訂版 Bloom 分類等附件。教材、題目與圖為重新編寫；原始附件不隨網站發布。實驗是高中課程模型，各頁標示模型的適用條件或示意比例。
 
+| 3D 情境模擬（可旋轉視角、全螢幕） | 內容 |
+| --- | --- |
+| [電場中的單擺](https://arpowchao.github.io/physics-iv/#labs/efield-pendulum) | 等效重力 g′ = g + qE/m、平衡角、小角度與大振幅週期，可對照沒有電場的單擺。 |
+| [電場中的等加速度運動](https://arpowchao.github.io/physics-iv/#labs/deflect) | 由靜止直線加速、任意仰角射入平行板的類拋體運動、螢光幕偏移與 qΔV。 |
+| [帶電圓環的簡諧運動週期](https://arpowchao.github.io/physics-iv/#labs/ring-shm) | 軸上電場、對稱小段的力、F–x 圖、T = 2π√(mR³/kQq) 與大振幅週期。 |
+| [必歐－沙伐定律](https://arpowchao.github.io/physics-iv/#labs/biot-savart)、[螺線管](https://arpowchao.github.io/physics-iv/#labs/solenoid-field)、[電磁感應](https://arpowchao.github.io/physics-iv/#labs/induction-3d) | 電流元與總磁場、螺線管磁場與磁力線、滑棒／進出磁場／發電機／改變磁場。 |
+
 | 2D／3D 工作臺 | 可比較的情境 |
 | --- | --- |
 | [電流的磁場](https://arpowchao.github.io/physics-iv/#labs/biot) | 指南針偏轉、雙平行導線的磁場疊加。電流元、直導線、圓線圈、螺線管統一在「必歐－沙伐定律」3D 模擬中，可看單一電流元 ΔB 與整條導線的總磁場 B。 |

@@ -16,7 +16,7 @@
     "particle-apps/linear":"2-4","particle-apps/cyclotron":"2-4","particle-apps/aurora":"2-4",
     "induction/transformer":"3-4","em-wave/plane-wave":"3-5"};
   const sims = () => [
-    ...EM.scenes.flatMap(x=>x.sections.map((sid,i)=>({href:"#labs/"+x.id,title:x.title,desc:x.description,section:sid,main:i===0,space:false}))),
+    ...EM.scenes.flatMap(x=>x.sections.map((sid,i)=>({href:"#labs/"+x.id,title:x.title,desc:x.description,section:sid,main:i===0,space:!!x.space}))),
     ...EM.workbenches.flatMap(b=>b.modes.map(m=>({href:"#labs/"+b.id+"/"+m.id,title:m.title,desc:"",section:modeSection[b.id+"/"+m.id]||b.sections[0],main:true,space:true})))
   ];
   const simsFor = sid => sims().filter(x=>x.section===sid);
