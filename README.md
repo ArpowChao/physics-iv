@@ -17,7 +17,7 @@
 | --- | --- |
 | [電場中的單擺](https://arpowchao.github.io/physics-iv/#labs/efield-pendulum) | 等效重力 g′ = g + qE/m、平衡角、小角度與大振幅週期，可對照沒有電場的單擺。 |
 | [電場中的等加速度運動](https://arpowchao.github.io/physics-iv/#labs/deflect) | 由靜止直線加速、任意仰角射入平行板的類拋體運動、螢光幕偏移與 qΔV。 |
-| [帶電圓環的簡諧運動週期](https://arpowchao.github.io/physics-iv/#labs/ring-shm) | 軸上電場、對稱小段的力、F–x 圖、T = 2π√(mR³/kQq) 與大振幅週期。 |
+| [帶電圓環的電場](https://arpowchao.github.io/physics-iv/#labs/ring-shm) | 單一小段 Δq（點電荷）的 ΔE 與分量、N 段相加的總電場、近場 kQx/R³ 與遠場 kQ/x²（含 log–log 圖）、軸上簡諧運動週期。 |
 | [必歐－沙伐定律](https://arpowchao.github.io/physics-iv/#labs/biot-savart)、[螺線管](https://arpowchao.github.io/physics-iv/#labs/solenoid-field)、[電磁感應](https://arpowchao.github.io/physics-iv/#labs/induction-3d) | 電流元與總磁場、螺線管磁場與磁力線、滑棒／進出磁場／發電機／改變磁場。 |
 
 | 2D／3D 工作臺 | 可比較的情境 |
