@@ -10,6 +10,7 @@ def check_restoring_force(page):
     diagram = sim.locator("[data-rf-diagram]")
     graphs = sim.locator("[data-rf-graphs]")
     displacement = sim.locator("#rf-displacement")
+    k_coulomb = 8.988e9
 
     assert diagram.locator("svg[role=img]").is_visible()
     for kind in ("A", "B", "net"):
@@ -18,27 +19,51 @@ def check_restoring_force(page):
     dot_a = graphs.locator('[data-point="A"]')
     dot_b = graphs.locator('[data-point="B"]')
     dot_net = graphs.locator('[data-point="current"]')
+    y_mid = (48 + 204) / 2  # y = 0 axis in viewBox (top=48, bottom=204)
     pts_a, pts_b, pts_net = [], [], []
-    for x in [-.3, 0, .3]:
-        displacement.fill(str(x))
-        for force, expected in [("A", 1 / (1 + x)**2), ("B", -1 / (1 - x)**2),
-                                ("net", 1 / (1 + x)**2 - 1 / (1 - x)**2)]:
+    for u in [-.3, 0, .3]:
+        displacement.fill(str(u))
+        r_a_m, r_b_m = (1 + u) * .10, (1 - u) * .10
+        fa_exp = k_coulomb * 2 * 1 * 1e-12 / (r_a_m ** 2)
+        fb_exp = -k_coulomb * 2 * 1 * 1e-12 / (r_b_m ** 2)
+        fnet_exp = fa_exp + fb_exp
+        for force, expected in [("A", fa_exp), ("B", fb_exp), ("net", fnet_exp)]:
             value = float(diagram.locator(f'[data-force="{force}"]').get_attribute("data-value"))
-            assert math.isclose(value, expected, abs_tol=.005), (x, force, value, expected)
-        d_a, d_b = 1 + x, 1 - x
-        assert math.isclose(float(dot_a.get_attribute("data-d")), d_a, abs_tol=1e-6)
-        assert math.isclose(float(dot_a.get_attribute("data-f")), 1 / d_a**2, abs_tol=1e-6)
-        assert math.isclose(float(dot_b.get_attribute("data-d")), d_b, abs_tol=1e-6)
-        assert math.isclose(float(dot_b.get_attribute("data-f")), 1 / d_b**2, abs_tol=1e-6)
-        assert math.isclose(float(dot_net.get_attribute("data-f")), 1 / d_a**2 - 1 / d_b**2, abs_tol=1e-6)
-        pts_a.append((float(dot_a.get_attribute("cx")), float(dot_a.get_attribute("cy"))))
-        pts_b.append((float(dot_b.get_attribute("cx")), float(dot_b.get_attribute("cy"))))
+            assert math.isclose(value, expected, rel_tol=1e-4), (u, force, value, expected)
+        assert math.isclose(float(dot_a.get_attribute("data-d")), (1 + u) * 10, abs_tol=1e-4)
+        assert math.isclose(float(dot_a.get_attribute("data-f")), fa_exp, rel_tol=1e-4)
+        assert math.isclose(float(dot_b.get_attribute("data-d")), (1 - u) * 10, abs_tol=1e-4)
+        assert math.isclose(float(dot_b.get_attribute("data-f")), fb_exp, rel_tol=1e-4)
+        assert float(dot_b.get_attribute("data-f")) < 0
+        assert math.isclose(float(dot_net.get_attribute("data-f")), fnet_exp, rel_tol=1e-4)
+        cy_a, cy_b = float(dot_a.get_attribute("cy")), float(dot_b.get_attribute("cy"))
+        # F_A > 0 sits above y = 0; F_B < 0 sits below y = 0.
+        assert cy_a < y_mid < cy_b, (u, cy_a, y_mid, cy_b)
+        pts_a.append((float(dot_a.get_attribute("cx")), cy_a))
+        pts_b.append((float(dot_b.get_attribute("cx")), cy_b))
         pts_net.append((float(dot_net.get_attribute("cx")), float(dot_net.get_attribute("cy"))))
 
-    # Moving right moves A's point down-right, B's point up-left, and Net's point down-right.
+    # Moving right moves A down-right (smaller positive force), B down-left (more negative force), Net down-right.
     assert [p[0] for p in pts_a] == sorted(p[0] for p in pts_a) and [p[1] for p in pts_a] == sorted(p[1] for p in pts_a)
-    assert [p[0] for p in pts_b] == sorted((p[0] for p in pts_b), reverse=True) and [p[1] for p in pts_b] == sorted((p[1] for p in pts_b), reverse=True)
+    assert [p[0] for p in pts_b] == sorted((p[0] for p in pts_b), reverse=True) and [p[1] for p in pts_b] == sorted(p[1] for p in pts_b)
     assert [p[0] for p in pts_net] == sorted(p[0] for p in pts_net) and [p[1] for p in pts_net] == sorted(p[1] for p in pts_net)
+
+    # Parameter controls: flip q negative (F_A < 0, F_B > 0) and double r (1/4 force + A/B visibly move apart).
+    xa_10 = float(diagram.locator('[data-source="A"]').get_attribute("data-x"))
+    xb_10 = float(diagram.locator('[data-source="B"]').get_attribute("data-x"))
+    sim.locator("#rf-qa").fill("4")
+    sim.locator("#rf-q").fill("-1")
+    sim.locator("#rf-r").fill("20")
+    xa_20 = float(diagram.locator('[data-source="A"]').get_attribute("data-x"))
+    xb_20 = float(diagram.locator('[data-source="B"]').get_attribute("data-x"))
+    assert xa_20 < xa_10 and xb_20 > xb_10, (xa_10, xa_20, xb_10, xb_20)
+    displacement.fill("0")
+    fa_neg = float(diagram.locator('[data-force="A"]').get_attribute("data-value"))
+    fb_neg = float(diagram.locator('[data-force="B"]').get_attribute("data-value"))
+    assert fa_neg < 0 < fb_neg
+    assert math.isclose(fa_neg, -k_coulomb * 4e-12 / 0.20 ** 2, rel_tol=1e-4)
+    assert math.isclose(fb_neg, k_coulomb * 2e-12 / 0.20 ** 2, rel_tol=1e-4)
+    assert float(dot_a.get_attribute("cy")) > y_mid > float(dot_b.get_attribute("cy"))
 
     # Fullscreen toggle fills viewport and restores cleanly.
     page.locator(".scene-fullbar button").click()
@@ -47,13 +72,14 @@ def check_restoring_force(page):
     page.locator(".scene-fullbar button").click()
     page.wait_for_function("!document.querySelector('#scene-root').classList.contains('is-full')")
 
-    # Play, pause, zero, and reset controls
+    # Play, zero, and reset controls
     sim.locator('[data-rf-act="play"]').click()
     page.wait_for_function("document.querySelector('[data-rf-act=\"play\"]').getAttribute('aria-pressed') === 'true'")
     sim.locator('[data-rf-act="zero"]').click()
     assert math.isclose(float(displacement.input_value()), 0, abs_tol=1e-6)
     sim.locator('[data-rf-act="reset"]').click()
     assert math.isclose(float(displacement.input_value()), .24, abs_tol=1e-6)
+    assert float(sim.locator("#rf-qa").input_value()) == 2 and float(sim.locator("#rf-r").input_value()) == 10
 
 
 def run(base, out):

@@ -85,6 +85,57 @@
   box-shadow: 0 0 0 1px #087b78;
 }
 
+.rf-params {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px 14px;
+  padding: 8px 14px;
+  background: #fafcfc;
+  border-bottom: 1px solid var(--rf-line);
+}
+
+@container (min-width: 440px) {
+  .rf-params {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 720px) {
+  .rf-params {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.rf-param {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rf-param-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  font-size: .82rem;
+  font-weight: 650;
+  color: var(--rf-muted);
+}
+
+.rf-param-head output {
+  color: var(--rf-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.rf-param input[type="range"] {
+  display: block;
+  width: 100%;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--c, #087b78);
+  cursor: pointer;
+}
+
 .rf-body {
   display: grid;
   gap: 10px;
@@ -192,8 +243,20 @@
 .scene-root.is-full .rf-body {
   flex: 1 1 0;
   min-height: 0;
-  grid-template-rows: minmax(140px, 0.82fr) minmax(200px, 1.18fr);
-  padding: 10px 12px;
+  grid-template-rows: minmax(120px, 0.8fr) minmax(185px, 1.2fr);
+  padding: 8px 12px;
+}
+
+.scene-root.is-full .rf-toolbar {
+  padding: 7px 14px;
+}
+
+.scene-root.is-full .rf-params {
+  padding: 6px 14px;
+}
+
+.scene-root.is-full .rf-slider-bar {
+  padding: 7px 14px 9px;
 }
 
 .scene-root.is-full .rf-stage,
