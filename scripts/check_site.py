@@ -178,6 +178,25 @@ def run(base, out):
         assert fx[1] <= fx[0] + 1e-12 and fx[1] <= fx[2] + 1e-12 and fx[0] < 0, fx
         assert not page.locator(".bs-wrap").evaluate("(e)=>/NaN/.test(e.innerText)")
 
+        # 單一小段（點電荷）與總電場：N 段向量和的垂直分量抵消、沿軸分量 = kQx/(R²+x²)^{3/2}，與 N、選取位置無關
+        for N, phi, x in [(2, 0, .03), (8, 90, .1), (36, 35, .4), (5, 200, -.05)]:
+            fa = page.evaluate(f"(()=>{{{api}.set({{R:10, N:{N}, phi:{phi}}});return {api}.fieldAt({x})}})()")
+            assert abs(fa["sum"][0] / fa["exact"] - 1) < 1e-12 and abs(fa["sum"][1]) < 1e-9 * abs(fa["exact"]) and abs(fa["sum"][2]) < 1e-9 * abs(fa["exact"]), (N, fa)
+            assert abs(N * fa["one"][0] / fa["exact"] - 1) < 1e-12
+            r = (0.1 ** 2 + x ** 2) ** .5
+            assert abs((fa["one"][0] ** 2 + fa["one"][1] ** 2 + fa["one"][2] ** 2) ** .5 - 8.988e9 * 2e-6 / N / r ** 2) < 1e-9 * abs(fa["exact"]) * N
+        # 近場 → 線性、遠場 → 點電荷：比值趨近 1
+        near = page.evaluate(f"{api}.fieldAt(0.002)"); far = page.evaluate(f"{api}.fieldAt(1.0)"); mid = page.evaluate(f"{api}.fieldAt(0.1)")
+        assert abs(near["exact"] / near["near"] - 1) < 1e-3 and abs(far["exact"] / far["point"] - 1) < .016 and mid["exact"] / mid["point"] < .4 and mid["exact"] / mid["near"] < .4
+        page.evaluate(f"{api}.set({{play:false, A:60}})")
+        page.locator('[data-graph="log"]').click()
+        assert "遠場" in page.locator('[data-r="x"]').inner_text() and page.locator('[data-r="far"]').inner_text().startswith("0.96")
+        page.evaluate(f"{api}.set({{A:1}})")
+        assert "近場" in page.locator('[data-r="x"]').inner_text()
+        for t_ in ["all", "point", "force"]:
+            page.locator(f'[data-t="{t_}"]').click()
+        assert not page.locator(".bs-wrap").evaluate("(e)=>/NaN|Infinity/.test(e.innerText)")
+
         go("labs/b-particle")
         assert ro("r") == "10.4 cm" and ro("turn") == "逆時針", (ro("r"), ro("turn"))
         slide("v", 20)
