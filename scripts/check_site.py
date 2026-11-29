@@ -1,7 +1,86 @@
 """Check learning navigation, concept feedback, simulation outputs, exams, and responsive layout."""
 import argparse
+import math
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+
+
+def check_restoring_force(page):
+    player = page.locator(".rf-player")
+    diagram = player.locator("[data-rf-diagram]")
+    graph = player.locator("[data-rf-graph]")
+    displacement = player.locator("#rf-displacement")
+
+    def action(name):
+        player.locator(f'[data-rf-action="{name}"]').click()
+
+    def check_stage(mode, stage):
+        page.locator(f'.rf-player[data-mode="{mode}"][data-stage="{stage}"]').wait_for(timeout=9000)
+        assert diagram.locator("svg[role=img]").is_visible()
+        assert graph.is_visible() == (stage == 3)
+        assert graph.locator("svg").count() == int(stage == 3)
+
+    def marks(attribute):
+        return set(diagram.locator(f"[{attribute}]").evaluate_all(
+            "(els, attr) => els.map(el => el.getAttribute(attr))", attribute
+        ))
+
+    for stage, sources, forces in [
+        (0, {"A"}, {"A"}),
+        (1, {"B"}, {"B"}),
+        (2, {"A", "B"}, {"A", "B", "net"}),
+        (3, {"A", "B"}, {"A", "B", "net"}),
+    ]:
+        if stage:
+            action("next")
+        check_stage("midpoint", stage)
+        assert marks("data-source") == sources and marks("data-force") == forces
+
+    point = graph.locator('[data-point="current"]')
+    plotted = []
+    for x in [-.24, 0, .24]:
+        displacement.fill(str(x))
+        for force, expected in [("A", 1 / (1 + x)**2), ("B", -1 / (1 - x)**2),
+                                ("net", 1 / (1 + x)**2 - 1 / (1 - x)**2)]:
+            value = float(diagram.locator(f'[data-force="{force}"]').get_attribute("data-value"))
+            assert math.isclose(value, expected, abs_tol=.005), (x, force, value, expected)
+        plotted.append((float(point.get_attribute("cx")), float(point.get_attribute("cy"))))
+    # Moving right increases screen x and lowers the signed restoring force on the graph.
+    for (x1, y1), (x2, y2) in zip(plotted, plotted[1:]):
+        assert x1 < x2 and y1 < y2
+
+    action("scan")
+    page.wait_for_function("Number(document.querySelector('#rf-displacement').value) < 0")
+    displacement.fill("0.1")
+    assert player.locator('[data-rf-action="scan"]').get_attribute("aria-pressed") == "false"
+    action("prev")
+    check_stage("midpoint", 2)
+    action("restart")
+    check_stage("midpoint", 0)
+    player.locator('[data-rf-mode="ring"]').click()
+    for stage in range(4):
+        if stage:
+            action("next")
+        check_stage("ring", stage)
+        layers = marks("data-ring-layer")
+        if stage < 2:
+            assert "pair" in layers and "resultant" not in layers
+            assert ("components" in layers) == (stage == 1)
+        else:
+            assert "resultant" in layers
+    ring_point = graph.locator("[data-ring-point]")
+    heights = []
+    for x in [0, .70, 4]:
+        displacement.fill(str(x))
+        heights.append(float(ring_point.get_attribute("cy")))
+        assert not diagram.evaluate("el => /NaN|Infinity/.test(el.innerHTML)")
+    assert heights[0] > heights[2] > heights[1], heights
+    action("restart")
+    check_stage("ring", 0)
+    action("play")
+    for stage in range(1, 4):
+        check_stage("ring", stage)
+    assert player.locator('[data-rf-action="play"]').get_attribute("aria-pressed") == "false"
 
 
 def run(base, out):
@@ -70,6 +149,11 @@ def run(base, out):
             page.wait_for_function("(old) => location.hash !== '#labs/' + old && document.querySelector('main').dataset.route.startsWith('labs/')", arg=lid, timeout=5000)
 
         go("course/1-1")
+        page.locator('.observe-card a[href="#labs/restoring-force"]').click()
+        wait_route("labs/restoring-force")
+        check_restoring_force(page)
+        page.locator("#toolbar-back").click()
+        wait_route("course/1-1")
         page.locator("#mark").click()
         page.reload()
         assert page.locator("#mark").get_attribute("aria-pressed") == "true"
@@ -332,12 +416,25 @@ def run(base, out):
         assert len(seen_sections) == 12
 
         routes = ["home", "course", "course/chapter-2", "course/2-4", "course/1-2/1", "course/3-3/2",
-                  "labs", "labs/coulomb-law", "labs/efield", "labs/deflect", "labs/efield-pendulum", "labs/ring-shm", "labs/b-particle", "labs/dc-motor", "labs/magnet-coil", "labs/biot-savart",
+                  "labs", "labs/coulomb-law", "labs/restoring-force", "labs/efield", "labs/deflect", "labs/efield-pendulum", "labs/ring-shm", "labs/b-particle", "labs/dc-motor", "labs/magnet-coil", "labs/biot-savart",
                   "concepts", "concepts/3", "practice", "practice/1", "practice/2", "practice/3", "reference"]
         for width in [320, 390, 768, 1024, 1440]:
             page.set_viewport_size({"width": width, "height": 940})
             for route in routes:
                 go(route)
+                if route == "labs/restoring-force":
+                    for mode in ["midpoint", "ring"]:
+                        if mode == "ring":
+                            page.locator('[data-rf-mode="ring"]').click()
+                        for _ in range(3):
+                            page.locator('[data-rf-action="next"]').click()
+                        panels = page.locator("[data-rf-diagram] svg, [data-rf-graph] svg")
+                        assert panels.count() == 2 and panels.evaluate_all(
+                            """els => els.every(el => {
+                                const rect = el.getBoundingClientRect();
+                                return rect.width >= 190 && rect.left >= 0 && rect.right <= innerWidth + 1;
+                            })"""
+                        ), (width, mode, "force graphics")
                 assert page.evaluate("document.documentElement.scrollWidth === innerWidth"), (width, route)
                 assert page.locator("main p:not(.eyebrow):visible, .options label span:last-child:visible, .check-options button span:last-child:visible").evaluate_all(
                     """elements => elements.every(e => {
