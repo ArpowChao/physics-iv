@@ -135,7 +135,8 @@
       <section class="lesson-goal"><span class="lesson-kicker">這節要學會</span><p>${s.goal}</p></section>
       <div class="lesson-jumps">${chips([reading(s),curriculum(s)])}<a class="text-link" href="#course/${s.id}/1">本節觀念練習・${EM.conceptPractice[s.id].flat().length} 題 ↓</a></div>
       <section class="observe-card"><span class="lesson-kicker">01　先觀察</span><p>${s.lead}</p>
-        <div class="action-row">${simsFor(s.id).map((x,i)=>link(x.href,x.title.split("：")[0]+(x.space?"（3D）":"")+" →",i===0?"primary":"")).join("")}</div></section>
+        <div class="action-row">${simsFor(s.id).map((x,i)=>link(x.href,x.title.split("：")[0]+(x.space?"（3D）":"")+" →",i===0?"primary":"")).join("")}</div>
+        ${s.id==="1-2"?`<p><a class="text-link" href="#worksheet/electric-field">看草籽實驗影片，完成電場學習單 →</a></p>`:""}</section>
       <h2 class="section-title">02　抓住核心關係</h2>
       <section class="formula-card"><div class="equation"><div class="formula">${s.formula}</div></div>
         <details class="formula-detail"><summary>公式怎麼用・條件與說明</summary><p>${s.condition}</p></details>
@@ -409,6 +410,9 @@
       else{labIndex();title="電磁實驗室";}
     }else if(page==="concepts"){
       conceptIndex(id);title="觀念練習";
+    }else if(page==="worksheet"&&id==="electric-field"){
+      EM.mountElectricFieldWorksheet(main);
+      title="電場與電力線・影片學習單";active="worksheet/electric-field";
     }else if(page==="practice"){
       const e=EM.exams.find(e=>e.chapter===+id);if(e){practice(e);title=chapter(id).name+"練習卷";}else{practiceIndex();title="練習卷";}
     }else if(page==="reference"){reference();title="公式速查表";}else{home();active="home";}

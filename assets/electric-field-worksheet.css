@@ -1,0 +1,46 @@
+.efw { max-width: 59rem; }
+.efw .page-head { max-width: 48rem; }
+.efw-activity { margin-top: 2rem; }
+.efw-activity li { margin-block: .45rem; }
+.efw-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.efw-video {
+  max-width: 45rem;
+  margin: 0;
+  padding: .85rem;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--white);
+}
+.efw-video figcaption { display: flex; justify-content: space-between; gap: .75rem; margin-bottom: .45rem; font-weight: 750; }
+.efw-video figcaption span, .efw-video p, .efw-sources { color: var(--muted); font-size: .86rem; }
+.efw-video figcaption span { font-variant-numeric: tabular-nums; }
+.efw-video video { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 6px; background: #142d38; }
+.efw-video p { margin: .55rem 0 0; }
+.efw-sources { border-top: 1px solid var(--rule); margin-top: 1.5rem; padding-top: .65rem; }
+.efw-sources p { margin-block: .35rem; }
+.efw-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.efw-print { display: none; }
+
+@media (max-width: 680px) {
+  .efw-pair { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media print {
+  .efw { width: 100%; max-width: none; }
+  .efw .page-head { max-width: none; margin-bottom: 3mm; }
+  .efw .page-head h1 { font-size: 19pt; }
+  .efw .page-head > p:last-child { line-height: 1.4; }
+  .efw-actions, .efw-video, .efw-check, .efw-sources { display: none !important; }
+  .efw-activity { margin-top: 5mm; }
+  .efw-activity .section-title { margin-block: 0 2mm; break-after: avoid; }
+  .efw-activity p, .efw-activity ol { margin-block: 2mm; }
+  .efw-activity li { margin-block: 1.2mm; break-inside: avoid; }
+  .efw-plates { break-before: page; }
+  .efw-print { display: block; }
+  .efw-print.efw-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .efw-sketch { position: relative; height: 40mm; padding: 2mm; border: 1px solid #888; break-inside: avoid; }
+  .efw-sketch span { position: absolute; inset: 37% 15% auto; text-align: center; line-height: 2; }
+  .efw-plate-sketch span { inset: 25% 35% 18%; border-inline: 2px solid #555; }
+  .efw-lines { height: 24mm; margin-bottom: 4mm; border-bottom: 1px solid #888; break-inside: avoid; }
+  .efw-diagram-space { height: 43mm; }
+}
