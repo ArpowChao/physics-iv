@@ -2,7 +2,8 @@
   "use strict";
 
   const base = "exports/electric-field/";
-  const worksheetUrl = "https://arpowchao.github.io/physics-iv/#worksheet/electric-field";
+  const siteUrl = "https://arpowchao.github.io/physics-iv/";
+  const worksheetUrl = siteUrl + "#worksheet/electric-field";
 
   function video(file, title, time, observation) {
     const url = base + file + ".mp4";
@@ -13,6 +14,11 @@
       </video>
       <p>${observation} <a class="text-link" href="${url}" download>下載 MP4<span class="efw-visually-hidden">（${title}）</span></a></p>
     </figure>`;
+  }
+
+  function videoQr(file, title) {
+    const asset = base + file;
+    return `<a class="efw-qr" href="${siteUrl + asset}.mp4"><img src="${asset}-qr.png" alt="${title} QR Code"></a>`;
   }
 
   EM.mountElectricFieldWorksheet = main => {
@@ -36,9 +42,9 @@
           ${video("two-electrodes-b", "影片 B", "0:14", "約 0:10 暫停。比較兩電極中間和外側的紋路。")}
         </div>
         <p class="efw-print">暫停觀察。影片 A 約 0:12，影片 B 約 0:10。</p>
-        <div class="efw-print efw-pair" aria-hidden="true">
-          <div class="efw-sketch">A　雙點電極<span>●　　　　　　　●</span></div>
-          <div class="efw-sketch">B　雙點電極<span>●<br>●</span></div>
+        <div class="efw-print efw-pair">
+          <div class="efw-sketch">A　雙點電極<span>●　　　　　　　●</span>${videoQr("two-electrodes-a", "影片 A")}</div>
+          <div class="efw-sketch">B　雙點電極<span>●<br>●</span>${videoQr("two-electrodes-b", "影片 B")}</div>
         </div>
         <ol>
           <li>哪一片是同號？哪一片是異號？各找出一處畫面證據。</li>
@@ -70,7 +76,7 @@
         <h2 class="section-title" id="efw-plates">三、用平行板觀察近似均勻的電場</h2>
         ${video("parallel-plates", "平行板通電示範", "1:27", "約 1:00 開始留意板間的顆粒。比較板中央與兩端附近的排列。")}
         <p class="efw-print">從影片約 1:00 開始觀察板間顆粒。<a href="${worksheetUrl}">${worksheetUrl}</a></p>
-        <div class="efw-print efw-sketch efw-plate-sketch" aria-hidden="true">平行板<span></span></div>
+        <div class="efw-print efw-sketch efw-plate-sketch">平行板<span></span>${videoQr("parallel-plates", "平行板影片")}</div>
         <ol>
           <li>畫下板中央與邊緣的排列。以等量異號平行板為模型，自訂兩板正負，在圖上加電力線箭頭。</li>
           <li>忽略邊緣效應與重力。在板中央同一均勻電場，正電荷由靜止釋放和以垂直電場的初速度射入，軌跡各是什麼？用 F = qE、a = F/m 說明。</li>

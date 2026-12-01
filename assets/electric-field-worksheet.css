@@ -41,9 +41,8 @@
   .efw .page-head h1 { margin-block: .75mm; font-size: 18pt; }
   .efw .page-head .eyebrow { padding: 0; border: 0; background: none; font-size: 8.5pt; }
   .efw .page-head > p:last-child:not(.eyebrow) { max-width: none; color: inherit; line-height: 1.35; }
-  .efw > p.efw-print { display: flex; justify-content: space-between; align-items: baseline; gap: 3mm; margin: 1.5mm 0; }
-  .efw > p.efw-print br { display: none; }
-  .efw-print a { color: inherit; font-size: 8.5pt; }
+  .efw > p.efw-print { margin: 1.5mm 0; }
+  .efw p.efw-print > a, .efw > p.efw-print br { display: none; }
   .efw-actions, .efw-video, .efw-check, .efw-sources { display: none !important; }
   .efw-activity { margin-top: 2mm; break-inside: avoid; }
   .efw-activity .section-title { margin: 0 0 1mm; padding-bottom: .5mm; border-bottom: .5pt solid #75908e; font-size: 11pt; }
@@ -54,9 +53,11 @@
   .efw-print { display: block; }
   .efw-print.efw-pair { display: grid; gap: 2mm; }
   .efw-sketch { position: relative; height: 28mm; padding: 1.5mm; border: .5pt solid #869997; border-radius: 1mm; font-size: 9pt; }
-  .efw-sketch span { position: absolute; inset: 35% 15% auto; text-align: center; line-height: 1.8; }
+  .efw-sketch span { position: absolute; inset: 35% 25mm auto 0; text-align: center; line-height: 1.8; }
   .efw-plate-sketch { height: 24mm; }
-  .efw-plate-sketch span { inset: 25% 34% 14%; border-inline: 1pt solid #465b5f; }
+  .efw-plate-sketch span { inset: 25% 36% 14% 30%; border-inline: 1pt solid #465b5f; }
+  .efw-qr { position: absolute; inset: 50% 1mm auto auto; transform: translateY(-50%); }
+  .efw-qr img { display: block; width: 22mm; height: 22mm; image-rendering: pixelated; }
   .efw-lines { position: relative; height: 11mm; border-bottom: .5pt solid #879896; }
   .efw-lines:not(.efw-diagram-space)::after { content: ""; position: absolute; inset: 50% 0 auto; border-top: .5pt solid #879896; }
   .efw-diagram-space { height: 20mm; }
