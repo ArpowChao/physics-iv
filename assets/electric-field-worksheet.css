@@ -1,46 +1,78 @@
-.efw { max-width: 59rem; }
-.efw .page-head { max-width: 48rem; }
-.efw-activity { margin-top: 2rem; }
-.efw-activity li { margin-block: .45rem; }
-.efw-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.efw { max-width: 60rem; }
+.efw-header { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: .75rem 1.5rem; padding-bottom: 1rem; border-bottom: 2px solid var(--accent); }
+.efw-heading h1 { margin: .35rem 0; font-size: clamp(1.5rem, 3vw, 2.3rem); line-height: 1.3; }
+.efw-heading p:last-child { margin: 0; color: var(--muted); }
+.efw-header-actions { gap: .45rem .8rem; }
+.efw-activities { display: grid; gap: 1.15rem; margin-top: 1rem; }
+.efw-activity { min-width: 0; }
+.efw-activity .section-title { margin: 0 0 .55rem; padding-bottom: .35rem; }
+.efw-activity > p { margin: .35rem 0 .65rem; }
+.efw-activity ol { margin: .6rem 0 0; padding-inline-start: 1.5em; }
+.efw-activity li + li { margin-top: .25rem; }
+.efw-activity li::marker { color: var(--accent); font-weight: 700; }
+.efw-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.efw-plate-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: start; gap: .9rem; }
+.efw-plate-layout ol { margin-top: 0; }
 .efw-video {
-  max-width: 45rem;
   margin: 0;
-  padding: .85rem;
+  padding: .65rem;
   border: 1px solid var(--rule);
   border-radius: 10px;
   background: var(--white);
 }
-.efw-video figcaption { display: flex; justify-content: space-between; gap: .75rem; margin-bottom: .45rem; font-weight: 750; }
+.efw-video figcaption { display: flex; justify-content: space-between; gap: .5rem; margin-bottom: .35rem; font-weight: 750; }
 .efw-video figcaption span, .efw-video p, .efw-sources { color: var(--muted); font-size: .86rem; }
 .efw-video figcaption span { font-variant-numeric: tabular-nums; }
 .efw-video video { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 6px; background: #142d38; }
-.efw-video p { margin: .55rem 0 0; }
-.efw-sources { border-top: 1px solid var(--rule); margin-top: 1.5rem; padding-top: .65rem; }
+.efw-video p { margin: .35rem 0 0; }
+.efw-video a[download] { white-space: nowrap; }
+.efw-links { margin-top: .45rem; }
+.efw-check { margin: .55rem 0 0; }
+.efw-check > summary { padding: .5rem .7rem; }
+.efw-sources { border-top: 1px solid var(--rule); margin-top: 1rem; padding-top: .5rem; }
 .efw-sources p { margin-block: .35rem; }
 .efw-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .efw-print { display: none; }
 
-@media (max-width: 680px) {
-  .efw-pair { grid-template-columns: minmax(0, 1fr); }
+@media screen and (max-width: 720px) {
+  .efw-header, .efw-plate-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media screen and (max-width: 520px) {
+  .efw-pair { grid-template-columns: 1fr; }
 }
 
 @media print {
-  .efw { width: 100%; max-width: none; }
-  .efw .page-head { max-width: none; margin-bottom: 3mm; }
-  .efw .page-head h1 { font-size: 19pt; }
-  .efw .page-head > p:last-child { line-height: 1.4; }
-  .efw-actions, .efw-video, .efw-check, .efw-sources { display: none !important; }
-  .efw-activity { margin-top: 5mm; }
-  .efw-activity .section-title { margin-block: 0 2mm; break-after: avoid; }
-  .efw-activity p, .efw-activity ol { margin-block: 2mm; }
-  .efw-activity li { margin-block: 1.2mm; break-inside: avoid; }
-  .efw-plates { break-before: page; }
+  .efw { width: 100%; max-width: none; color: #1a272d; font-size: 10pt; line-height: 1.4; }
+  .efw-header { display: block; padding-bottom: 2.5mm; border-bottom: 1pt solid #334c50; }
+  .efw-heading h1 { margin: 1mm 0; font-size: 19pt; }
+  .efw-heading .eyebrow { margin: 0; padding: 0; border: 0; background: none; font-size: 9pt; }
+  .efw-heading p:last-child { color: inherit; }
+  .efw-paper-info { margin-top: 2mm; }
+  .efw-paper-info a { font-size: 8.5pt; color: inherit; }
+  .efw-student { display: flex; flex-wrap: wrap; gap: 2mm 4mm; }
+  .efw-student i { display: inline-block; width: 13mm; border-bottom: .5pt solid #647477; }
+  .efw-student span:last-child i { width: 21mm; }
+  .efw-screen, .efw-video { display: none !important; }
+  .efw-activities { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4mm 5mm; margin-top: 3mm; }
+  .efw-activity { break-inside: avoid; }
+  .efw-activity .section-title { margin: 0 0 1.5mm; padding-bottom: 1mm; border-bottom: .5pt solid #75908e; font-size: 11pt; }
+  .efw-activity .section-title::before { display: none; }
+  .efw-activity > p, .efw-activity ol { margin: 1.5mm 0; }
+  .efw-activity li + li { margin-top: 1mm; }
+  .efw-activity li::marker { color: inherit; }
+  .efw-plate-layout { display: block; }
   .efw-print { display: block; }
-  .efw-print.efw-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .efw-sketch { position: relative; height: 40mm; padding: 2mm; border: 1px solid #888; break-inside: avoid; }
-  .efw-sketch span { position: absolute; inset: 37% 15% auto; text-align: center; line-height: 2; }
-  .efw-plate-sketch span { inset: 25% 35% 18%; border-inline: 2px solid #555; }
-  .efw-lines { height: 24mm; margin-bottom: 4mm; border-bottom: 1px solid #888; break-inside: avoid; }
-  .efw-diagram-space { height: 43mm; }
+  .efw-print.efw-pair { display: grid; gap: 2mm; }
+  .efw-sketch { position: relative; height: 39mm; padding: 1.5mm; border: .5pt solid #869997; border-radius: 1mm; font-size: 9pt; }
+  .efw-sketch-center { position: absolute; top: 55%; left: 50%; transform: translate(-50%, -50%); }
+  .efw-electrode-pair { position: absolute; inset: 49% 31% auto; display: flex; justify-content: space-between; }
+  .efw-electrode-vertical { inset: 35% auto 26% 50%; flex-direction: column; transform: translateX(-50%); }
+  .efw-electrode-pair::before, .efw-electrode-pair::after { content: "●"; font-size: 8pt; line-height: 1; }
+  .efw-plate-diagram { position: absolute; inset: 24% 27% 15%; border-inline: 1pt solid #465b5f; }
+  .efw-sphere-guide { width: 12mm; aspect-ratio: 1; border: .5pt solid #576b6e; border-radius: 50%; }
+  .efw-graph-guide { position: absolute; inset: 27% 13% 20% 18%; border-inline-start: .5pt solid #576b6e; border-bottom: .5pt solid #576b6e; }
+  .efw-graph-guide::before { content: "E"; position: absolute; top: -1mm; left: -2.5mm; }
+  .efw-graph-guide::after { content: "r"; position: absolute; right: 0; bottom: -4mm; }
+  .efw-writing span { display: block; height: 6mm; border-bottom: .4pt solid #879896; }
 }
